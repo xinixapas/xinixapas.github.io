@@ -35,3 +35,5 @@
 #referenceCredit a{color:var(--green)}
 .detail-visual img{transition:rotate .2s ease}
 @media(prefers-reduced-motion:reduce){.tray-cell img,.gallery-card img,.detail-visual img{transition:none}}
+
+[hidden]{display:none!important}.read-only .rotation-tools,.read-only .imageUpload,.read-only .dialog-actions{display:none!important}.read-only .fields input:disabled,.read-only .fields select:disabled,.read-only .fields textarea:disabled{opacity:1;color:var(--ink);background:transparent;cursor:default}#recoveryFields{display:grid;gap:12px}

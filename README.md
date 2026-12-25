@@ -28,3 +28,7 @@ La vista Organizar por > Expositor reproduce una cuadrícula de 14 columnas por 
 La galería muestra una foto de referencia solo en coincidencias exactas de diseño; la ficha y los expositores conservan la fotografía propia. Las fotos externas están en `assets/references/`, con créditos y licencias detallados en `references.js`: Guinness (5snake5, CC0 1.0) y Heineken (Jürgen Howaldt, CC BY-SA 4.0). Ambas fueron recortadas y convertidas a WebP; la adaptación Heineken se distribuye bajo CC BY-SA 4.0.
 
 Los giros visuales de los originales se definen en `orientations.js` y pueden ajustarse desde la ficha sin resamplear la imagen.
+
+## Administración en Supabase
+
+XiniXapas usa un catálogo compartido con acceso público de lectura y modificaciones autorizadas exclusivamente a través de la tabla de administradores. La web está configurada con la URL del proyecto y la clave publicable, nunca con una clave secreta. No admite registro público. El administrador inicia sesión con correo y contraseña. Los cambios se guardan en la base de datos, las nuevas fotos en Storage y los cambios de revisión detectan conflictos entre dispositivos. Las fotografías originales digitalizadas permanecen en GitHub y las referencias conservan sus créditos. El esquema está documentado en `supabase-schema.sql`; se instaló en el proyecto XiniXapas existente.
