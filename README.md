@@ -22,3 +22,9 @@ Para el despliegue, los recortes WebP independientes están empaquetados en arch
 
 ## Disposición de los expositores
 La vista Organizar por > Expositor reproduce una cuadrícula de 14 columnas por 11/8/8 filas. Las posiciones se guardan en tray, row y col; los huecos visibles se respetan. Reorganizar permite arrastrar piezas o seleccionar una pieza y una casilla de destino. Una casilla ocupada intercambia posiciones. Se guarda localmente y, al iniciar sesión, en el catálogo privado del usuario. La imagen inicial y la identidad de cada pieza no cambian al moverla.
+
+## Fotografías de referencia
+
+La galería muestra una foto de referencia solo en coincidencias exactas de diseño; la ficha y los expositores conservan la fotografía propia. Las fotos externas están en `assets/references/`, con créditos y licencias detallados en `references.js`: Guinness (5snake5, CC0 1.0) y Heineken (Jürgen Howaldt, CC BY-SA 4.0). Ambas fueron recortadas y convertidas a WebP; la adaptación Heineken se distribuye bajo CC BY-SA 4.0.
+
+Los giros visuales de los originales se definen en `orientations.js` y pueden ajustarse desde la ficha sin resamplear la imagen.

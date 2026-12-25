@@ -20,3 +20,18 @@
 .unassigned-grid{display:flex;gap:8px;flex-wrap:wrap}.unassigned-grid .tray-cell{--cell:58px}
 .drag-ghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-50%);width:60px;height:60px;filter:drop-shadow(0 4px 8px #0005);opacity:.85}
 @media(max-width:700px){#trayBoard{padding:12px;gap:20px}.tray-head h2{font-size:23px}.tray-grid{gap:3px;padding:8px 5px;grid-template-columns:18px repeat(14,var(--cell))}.subbar{flex-wrap:wrap}.subbar #moveMode{order:2}.tray-scroll{padding-bottom:10px}}
+
+/* Consistent image zoom; the layout and physical slots do not move. */
+.tray-cell img{transition:scale .18s ease,filter .18s ease}
+.tray-cell.occupied:not(.filtered):hover,.tray-cell.occupied:not(.filtered):focus-visible{z-index:5}
+.tray-cell.occupied:not(.filtered):hover img,.tray-cell.occupied:not(.filtered):focus-visible img{scale:1.24;filter:drop-shadow(0 5px 4px #0004)}
+#trayBoard.moving .tray-cell img{scale:1}
+.gallery-card img{transition:scale .18s ease,filter .18s ease}
+.gallery-card:hover img,.gallery-card:focus-visible img{scale:1.13}
+.gallery-card .gallery-ref{color:var(--green);font-weight:600}
+.rotation-tools{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.rotation-tools button{border:1px solid var(--line);border-radius:5px;background:var(--white);font-size:12px;padding:5px 7px}
+.rotation-tools button:hover{background:#d7ded0}
+#referenceCredit a{color:var(--green)}
+.detail-visual img{transition:rotate .2s ease}
+@media(prefers-reduced-motion:reduce){.tray-cell img,.gallery-card img,.detail-visual img{transition:none}}
