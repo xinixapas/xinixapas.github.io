@@ -19,3 +19,6 @@ La versión pública no incluye credenciales. La integración con Supabase requi
 
 ## Recursos de imágenes
 Para el despliegue, los recortes WebP independientes están empaquetados en archivos JavaScript de datos (assets/caps-*.js) y se resuelven por ruta sin alterar el catálogo.
+
+## Disposición de los expositores
+La vista Organizar por > Expositor reproduce una cuadrícula de 14 columnas por 11/8/8 filas. Las posiciones se guardan en tray, row y col; los huecos visibles se respetan. Reorganizar permite arrastrar piezas o seleccionar una pieza y una casilla de destino. Una casilla ocupada intercambia posiciones. Se guarda localmente y, al iniciar sesión, en el catálogo privado del usuario. La imagen inicial y la identidad de cada pieza no cambian al moverla.
