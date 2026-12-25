@@ -11,7 +11,7 @@ const title=c=>c.brand||'Sin identificar';
 const display=(c,key)=>key==='all'?'Colección completa':key==='tray'?'Expositor '+(c.tray||'sin asignar'):(String(c[key]||'Sin identificar'));
 const el=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;return a};
 const notice=t=>{const box=$('#toast');box.textContent=t;box.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>box.classList.remove('show'),3500)};
-const safeImage=s=>typeof s==='string'&&(/^(assets\/caps\/X\d+\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/.test(s)||/^https:\/\//.test(s))?s:'';
+const safeImage=s=>typeof s==='string' && Object.hasOwn(window.CAP_IMAGES||{},s) ? window.CAP_IMAGES[s] : typeof s==='string'&&(/^(assets\/caps\/X\d+\.webp|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/.test(s)||/^https:\/\//.test(s))?s:'';
 function img(c){const a=el('img');a.src=safeImage(c.image)||'assets/placeholder.svg';a.alt=title(c);a.draggable=false;return a}
 function current(){const s=$('#search').value.toLowerCase().trim(),st=$('#statusFilter').value;return list.filter(c=>(st==='all'||(st==='verified'?c.verified:!c.verified))&&(!s||[c.id,c.brand,c.country,c.kind,c.color,c.notes,c.year,c.tray].join(' ').toLowerCase().includes(s)))}
 function groups(items,key){const map=new Map();items.forEach(c=>{const d=display(c,key);if(!map.has(d))map.set(d,[]);map.get(d).push(c)});return [...map.entries()].sort((a,b)=>a[0]==='Sin identificar'?1:b[0]==='Sin identificar'?-1:b[1].length-a[1].length||a[0].localeCompare(b[0],'es'))}
