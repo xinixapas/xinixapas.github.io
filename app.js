@@ -120,38 +120,90 @@ function showReferenceCredit(c){const target=$('#referenceCredit'),ref=reference
 function current(){const s=$('#search').value.toLowerCase().trim(),st=$('#statusFilter').value,sz=$('#sizeFilter').value;return list.filter(c=>(sz==='all'||sizeFor(c)===sz)&&(st==='all'||(st==='verified'?c.verified:!c.verified))&&(!s||[c.id,c.name,c.brand,c.variant,c.country,c.pickupCountry,c.kind,c.color,c.notes,c.year,c.tray,sizeFor(c)].join(' ').toLowerCase().includes(s)))}
 function groups(items,key){const map=new Map();items.forEach(c=>{const d=display(c,key);if(!map.has(d))map.set(d,[]);map.get(d).push(c)});return [...map.entries()].sort((a,b)=>a[0]==='Sin identificar'?1:b[0]==='Sin identificar'?-1:b[1].length-a[1].length||a[0].localeCompare(b[0],'es'))}
 const isFavorite=c=>c.favorite===true;
+// Three identical runs only when there is overflow. Wrapping by an exact
+// run width leaves the visible row unchanged, including during manual scroll.
+let favoriteItems=[],favoriteSignature='',favoritePeriod=0,favoriteWidth=0;
+let favoriteHover=false,favoriteTouch=false,favoritePaused=false,favoriteManualUntil=0,favoriteLastFrame=0,favoriteFraction=0;
+const favoriteMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 function syncFavoriteArrows(){
- const track=$('#favoriteTrack'),max=track.scrollWidth-track.clientWidth;
- $('#favoritePrev').disabled=track.scrollLeft<=1;
- $('#favoriteNext').disabled=track.scrollLeft>=max-1;
+ const track=$('#favoriteTrack'),max=track.scrollWidth-track.clientWidth,canScroll=favoritePeriod>0;
+ $('#favoritePrev').disabled=!canScroll&&track.scrollLeft<=1;
+ $('#favoriteNext').disabled=!canScroll&&track.scrollLeft>=max-1;
+ const pause=$('#favoritePause');pause.hidden=!canScroll||favoriteMotion.matches;
+ pause.setAttribute('aria-pressed',String(favoritePaused));
+ pause.setAttribute('aria-label',favoritePaused?'Reanudar movimiento automático':'Pausar movimiento automático');
+ pause.title=favoritePaused?'Reanudar movimiento automático':'Pausar movimiento automático';
+ pause.querySelector('span').textContent=favoritePaused?'▶':'Ⅱ';
+}
+function favoriteButton(c,copy=false){
+ const b=el('button','favorite-cap');b.type='button';
+ b.title=c.id+' · '+galleryTitle(c)+(c.variant?' · '+c.variant:'');b.setAttribute('aria-label',b.title);
+ if(copy){b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.dataset.copy='true'}
+ b.append(img(c,true));b.onclick=()=>openCap(c.id);return b;
+}
+function wrapFavoritePosition(){
+ const track=$('#favoriteTrack');
+ if(!favoritePeriod)return;
+ const x=track.scrollLeft;
+ if(x<favoritePeriod||x>=favoritePeriod*2)track.scrollLeft=favoritePeriod+((x%favoritePeriod)+favoritePeriod)%favoritePeriod;
+}
+function layoutFavorites(force=false){
+ const track=$('#favoriteTrack'),width=track.clientWidth;
+ if(!force&&width===favoriteWidth)return;
+ const old=favoritePeriod,phase=old?((track.scrollLeft%old)+old)%old/old:0,plain=track.scrollLeft||0;
+ favoriteWidth=width;favoritePeriod=0;
+ track.replaceChildren(...favoriteItems.map(c=>favoriteButton(c)));
+ if(favoriteItems.length&&width>0&&track.scrollWidth>width+1){
+  const before=favoriteItems.map(c=>favoriteButton(c,true)),after=favoriteItems.map(c=>favoriteButton(c,true));
+  track.prepend(...before);track.append(...after);
+  favoritePeriod=track.children[favoriteItems.length*2].offsetLeft-track.children[favoriteItems.length].offsetLeft;
+  if(favoritePeriod>0)track.scrollLeft=favoritePeriod+(old?phase*favoritePeriod:plain%favoritePeriod);
+ }else track.scrollLeft=0;
+ favoriteFraction=0;syncFavoriteArrows();
 }
 function scrollFavorites(direction){
- const track=$('#favoriteTrack'),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- track.scrollBy({left:direction*Math.max(100,track.clientWidth*.8),behavior:reduced?'instant':'smooth'});
+ const track=$('#favoriteTrack');
+ wrapFavoritePosition();favoriteManualUntil=performance.now()+900;favoriteFraction=0;
+ track.scrollBy({left:direction*Math.min(favoritePeriod||Infinity,Math.max(100,track.clientWidth*.8)),behavior:favoriteMotion.matches?'instant':'smooth'});
 }
 function updateHero(){
  $('#total').textContent=list.length;
- const favorites=list.filter(isFavorite),track=$('#favoriteTrack'),empty=$('#favoriteEmpty'),carousel=$('#favoritesCarousel');
+ const favorites=list.filter(isFavorite),empty=$('#favoriteEmpty'),carousel=$('#favoritesCarousel');
  $('#favoriteCount').textContent=favorites.length?'· '+favorites.length:'';
- empty.hidden=favorites.length>0;
- carousel.hidden=favorites.length===0;
- if(!favorites.length){track.replaceChildren();empty.textContent=canEdit()?'Marca la estrella de una chapa en su ficha y guarda para destacarla aquí.':'Aún no hay chapas favoritas.';return}
- // Keep the displayed row and keyboard focus intact on unrelated renders.
+ empty.hidden=favorites.length>0;carousel.hidden=favorites.length===0;
+ if(!favorites.length){empty.textContent=canEdit()?'Marca la estrella de una chapa en su ficha y guarda para destacarla aquí.':'Aún no hay chapas favoritas.'}
  const key=JSON.stringify(favorites.map(c=>[c.id,c.image,rotationFor(c),c.name,c.brand,c.variant]));
- if(track.dataset.signature!==key||!track.children.length){
-  const scroll=track.scrollLeft||0;track.replaceChildren();
-  for(const c of favorites){
-   const b=el('button','favorite-cap');b.type='button';
-   b.title=c.id+' · '+galleryTitle(c)+(c.variant?' · '+c.variant:'');b.setAttribute('aria-label',b.title);b.append(img(c,true));b.onclick=()=>openCap(c.id);track.append(b);
-  }
-  track.dataset.signature=key;track.scrollLeft=scroll;
- }
- syncFavoriteArrows();
+ if(key!==favoriteSignature){
+  favoriteSignature=key;favoriteItems=favorites;layoutFavorites(true);
+ }else layoutFavorites();
 }
-$('#favoriteTrack').addEventListener('scroll',syncFavoriteArrows,{passive:true});
+function favoriteFrame(now){
+ const dt=favoriteLastFrame?Math.min(50,now-favoriteLastFrame):0;favoriteLastFrame=now;
+ if(favoritePeriod&&now>=favoriteManualUntil&&!favoriteTouch){
+  const keyboardFocus=$('#favoritesCarousel').contains(document.activeElement)&&document.activeElement?.matches(':focus-visible');
+  // Preserve the actual focused item in the original run for keyboard users.
+  if(!keyboardFocus)wrapFavoritePosition();
+  if(!favoriteHover&&!keyboardFocus&&!favoritePaused&&!favoriteMotion.matches&&!document.hidden&&!$('#detail').open&&!$('#accountDialog').open&&!$('#cropDialog').open){
+   favoriteFraction+=dt*.024;const step=Math.floor(favoriteFraction);
+   if(step){$('#favoriteTrack').scrollLeft+=step;favoriteFraction-=step;wrapFavoritePosition()}
+  }else favoriteFraction=0;
+ }
+ requestAnimationFrame(favoriteFrame);
+}
+const favoriteTrack=$('#favoriteTrack'),favoriteCarousel=$('#favoritesCarousel');
+favoriteCarousel.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'||e.pointerType==='pen')favoriteHover=true});
+favoriteCarousel.addEventListener('pointerleave',()=>{favoriteHover=false;favoriteFraction=0});
+favoriteTrack.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){favoriteTouch=true;favoriteFraction=0}});
+function endFavoriteTouch(){if(favoriteTouch){favoriteTouch=false;favoriteManualUntil=performance.now()+1200}}
+window.addEventListener('pointerup',endFavoriteTouch);window.addEventListener('pointercancel',endFavoriteTouch);
+favoriteTrack.addEventListener('wheel',()=>{favoriteManualUntil=performance.now()+900},{passive:true});
+favoriteTrack.addEventListener('scroll',()=>{if(!favoritePeriod)syncFavoriteArrows()},{passive:true});
 $('#favoritePrev').onclick=()=>scrollFavorites(-1);
 $('#favoriteNext').onclick=()=>scrollFavorites(1);
-window.addEventListener('resize',syncFavoriteArrows);
+$('#favoritePause').onclick=()=>{favoritePaused=!favoritePaused;favoriteFraction=0;syncFavoriteArrows()};
+favoriteMotion.addEventListener('change',syncFavoriteArrows);
+window.addEventListener('resize',()=>layoutFavorites());
+requestAnimationFrame(favoriteFrame);
 function updateFavoriteToggle(){
  const button=$('#favoriteToggle');button.hidden=!canEdit();
  button.setAttribute('aria-pressed',String(favoriteDraft));button.querySelector('.star').textContent=favoriteDraft?'★':'☆';

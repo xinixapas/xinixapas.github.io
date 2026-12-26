@@ -93,8 +93,8 @@
 .collection-total strong{font:normal 25px/1 Georgia,serif;color:var(--green);font-variant-numeric:tabular-nums}
 .favorite-empty{color:var(--muted);font-size:12px;margin:9px 0 0}
 .favorites-carousel{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:5px;align-items:center;margin-top:3px}
-.favorite-track{display:flex;align-items:center;gap:12px;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;padding:10px 6px 12px;scrollbar-width:thin;scrollbar-color:#b9bead transparent}
-.favorite-cap{flex:0 0 auto;display:grid;place-items:center;width:78px;height:78px;padding:2px;background:none;border:0;border-radius:50%;scroll-snap-align:start}
+.favorite-track{display:flex;align-items:center;gap:12px;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:none;padding:10px 6px 12px;scrollbar-width:none;-ms-overflow-style:none;overflow-y:hidden}
+.favorite-cap{flex:0 0 auto;display:grid;place-items:center;width:78px;height:78px;padding:2px;background:none;border:0;border-radius:50%;scroll-snap-align:none}
 .favorite-cap img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #0003);transition:scale .18s ease,filter .18s ease}
 .favorite-cap:hover img,.favorite-cap:focus-visible img{scale:1.13;filter:drop-shadow(0 5px 4px #0004)}
 .carousel-arrow{display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;width:30px;height:30px;background:var(--white);font:25px/1 system-ui;color:var(--green)}
@@ -110,3 +110,14 @@
 .gallery-card .gallery-favorite{position:absolute;right:8px;top:6px;color:#98752c;font-size:16px;z-index:1}
 @media(max-width:700px){.collection-header{padding:12px 0 10px}.collection-heading h1{font-size:20px}.collection-total strong{font-size:22px}.collection-total{font-size:11px}.favorites-carousel{grid-template-columns:26px minmax(0,1fr) 26px;gap:3px}.carousel-arrow{width:26px;height:26px}.favorite-track{gap:7px;padding:8px 4px 10px}.favorite-cap{width:60px;height:60px}}
 @media(prefers-reduced-motion:reduce){.favorite-cap img{transition:none}}
+
+
+/* Keep the row visually clean while retaining native horizontal touch scrolling. */
+.favorite-track::-webkit-scrollbar{display:none;width:0;height:0}
+.collection-heading{justify-content:flex-start;gap:8px}
+.collection-total{margin-left:auto}
+.carousel-pause{border:0;background:transparent;color:var(--muted);font:500 13px/1 system-ui;width:26px;height:26px;border-radius:50%;padding:0}
+.carousel-pause:hover{background:#e4e6d9;color:var(--green)}
+.carousel-arrow .chevron{display:block;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0}
+.carousel-arrow .chevron.previous{transform:translateX(2px) rotate(135deg)}
+.carousel-arrow .chevron.next{transform:translateX(-2px) rotate(-45deg)}
