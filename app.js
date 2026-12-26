@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const clone=x=>JSON.parse(JSON.stringify(x));
+let metadataPending=0;
 let list=clone(window.SEED), view='piles', group='tray', zoom=1, active=null, imageDraft='', rotationDraft=0, client=null, session=null, cloudRevision=null, isAdmin=false, busy=false, recovery=false;
 const config=Object.freeze({...window.XINIXAPAS_CONFIG});
 let initialLinkType=new URLSearchParams(location.hash.slice(1)).get('type');
@@ -11,6 +12,9 @@ let moving=false, selectedMove=null, drag=null, suppressClick=false;
 const validSlot=(t,r,c)=>Boolean(TRAY_ROWS[t])&&Number.isInteger(r)&&r>=1&&r<=TRAY_ROWS[t]&&Number.isInteger(c)&&c>=1&&c<=14;
 const slotKey=(t,r,c)=>t+':'+r+':'+c;
 const posOf=c=>({tray:Number(c.tray)||'',row:Number(c.row)||'',col:Number(c.col)||''});
+function enrichMetadata(items){
+ metadataPending=0;return items.map(c=>{const p=window.XINI_METADATA?.[c.id];if(!p||c.metadataReviewed||c.image!==p.expectedImage||(c.brand||'')!==p.expectedBrand||(c.country||'')!==p.expectedCountry)return c;metadataPending++;const {expectedImage,expectedBrand,expectedCountry,...review}=p;return {...c,...review}});
+}
 function normalizePositions(items){
  const occupied=new Set();const result=items.map(c=>({...c}));const waiting=[];
  // Existing explicit placements win over inferred legacy placements.
@@ -79,7 +83,7 @@ function renderTrays(){
   for(let col=1;col<=14;col++)grid.append(el('span','column',col));
   for(let row=1;row<=rows;row++){grid.append(el('span','row-num',row));
    for(let col=1;col<=14;col++){const c=atSlot(t,row,col),b=el('button','tray-cell '+(c?'occupied':'empty-cell'));b.type='button';
-    Object.assign(b.dataset,{tray:t,row,col});b.setAttribute('aria-label',(c?c.id+' '+title(c):'Casilla vacía')+' · Expositor '+t+', fila '+row+', columna '+col);b.title=b.getAttribute('aria-label');
+    Object.assign(b.dataset,{tray:t,row,col});b.setAttribute('aria-label',(c?c.id+' '+title(c)+(c.variant?' · '+c.variant:''):'Casilla vacía')+' · Expositor '+t+', fila '+row+', columna '+col);b.title=b.getAttribute('aria-label');
     if(c){b.append(img(c));b.classList.toggle('filtered',!visible.has(c.id));b.classList.toggle('selected-slot',selectedMove===c.id);b.addEventListener('pointerdown',e=>beginDrag(e,c))}
     else b.disabled=!moving;
     b.addEventListener('click',()=>trayClick(c,t,row,col));grid.append(b)
@@ -88,11 +92,11 @@ function renderTrays(){
   scroll.append(grid);section.append(h,scroll);board.append(section)
  }
  const unassigned=list.filter(c=>!TRAY_ROWS[Number(c.tray)]);
- if(unassigned.length){const sect=el('section','tray-panel'),head=el('div','tray-head'),g=el('div','unassigned-grid');head.append(el('h2','','Sin asignar'),el('small','',unassigned.length+' chapas'));for(const c of unassigned){const b=el('button','tray-cell occupied');b.append(img(c));b.title=c.id+' '+title(c);b.setAttribute('aria-label',b.title);b.classList.toggle('selected-slot',selectedMove===c.id);b.onclick=()=>trayClick(c,0,0,0);b.addEventListener('pointerdown',e=>beginDrag(e,c));g.append(b)}sect.append(head,g);board.append(sect)}
+ if(unassigned.length){const sect=el('section','tray-panel'),head=el('div','tray-head'),g=el('div','unassigned-grid');head.append(el('h2','','Sin asignar'),el('small','',unassigned.length+' chapas'));for(const c of unassigned){const b=el('button','tray-cell occupied');b.append(img(c));b.title=c.id+' '+title(c)+(c.variant?' · '+c.variant:'');b.setAttribute('aria-label',b.title);b.classList.toggle('selected-slot',selectedMove===c.id);b.onclick=()=>trayClick(c,0,0,0);b.addEventListener('pointerdown',e=>beginDrag(e,c));g.append(b)}sect.append(head,g);board.append(sect)}
 }
 
 const colorCSS={'Rojo':'#c4453c','Naranja':'#df8744','Amarillo':'#c8aa38','Verde':'#4f8956','Turquesa':'#59a5a1','Azul':'#4264a8','Morado':'#8c609c','Negro':'#303536','Blanco / plata':'#9daba6','Gris / metálico':'#898c80','Dorado':'#ad8842','Multicolor':'#a36556'};
-const title=c=>c.brand||'Sin identificar';
+const title=c=>c.name||c.brand||'Pendiente de identificar';
 const display=(c,key)=>key==='all'?'Colección completa':key==='tray'?'Expositor '+(c.tray||'sin asignar'):(String(c[key]||'Sin identificar'));
 const el=(tag,cls,txt)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;return a};
 const notice=t=>{const box=$('#toast');box.textContent=t;box.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>box.classList.remove('show'),3500)};
@@ -103,7 +107,7 @@ const referenceFor=c=>originalImage(c)?window.CAP_REFERENCES?.[c.id]:null;
 function img(c,gallery=false){const a=el('img'),original=safeImage(c.image)||'assets/placeholder.svg',ref=gallery&&referenceFor(c);a.src=ref?ref.image:original;a.style.rotate=(ref?0:rotationFor(c))+'deg';a.alt=title(c);a.draggable=false;if(ref)a.addEventListener('error',()=>{a.src=original;a.style.rotate=rotationFor(c)+'deg';a.closest('.gallery-card')?.querySelector('.gallery-ref')?.remove()},{once:true});return a}
 function showReferenceCredit(c){const target=$('#referenceCredit'),ref=referenceFor(c);target.replaceChildren();target.hidden=!ref;if(!ref)return;const a=el('a','','Wikimedia Commons · '+ref.author),license=el('a','',ref.license);a.href=ref.url;license.href=ref.licenseUrl;for(const link of [a,license]){link.target='_blank';link.rel='noopener noreferrer'}target.append('Foto de referencia en galería: ',a,' · ',license,'. '+ref.changes+' La imagen de esta ficha es tu fotografía original.')}
 
-function current(){const s=$('#search').value.toLowerCase().trim(),st=$('#statusFilter').value;return list.filter(c=>(st==='all'||(st==='verified'?c.verified:!c.verified))&&(!s||[c.id,c.brand,c.country,c.kind,c.color,c.notes,c.year,c.tray].join(' ').toLowerCase().includes(s)))}
+function current(){const s=$('#search').value.toLowerCase().trim(),st=$('#statusFilter').value;return list.filter(c=>(st==='all'||(st==='verified'?c.verified:!c.verified))&&(!s||[c.id,c.name,c.brand,c.variant,c.country,c.pickupCountry,c.kind,c.color,c.notes,c.year,c.tray].join(' ').toLowerCase().includes(s)))}
 function groups(items,key){const map=new Map();items.forEach(c=>{const d=display(c,key);if(!map.has(d))map.set(d,[]);map.get(d).push(c)});return [...map.entries()].sort((a,b)=>a[0]==='Sin identificar'?1:b[0]==='Sin identificar'?-1:b[1].length-a[1].length||a[0].localeCompare(b[0],'es'))}
 function updateHero(){ $('#total').textContent=list.length;const mini=$('#miniCaps');mini.replaceChildren();['Rojo','Amarillo','Verde','Azul','Blanco / plata'].map(color=>list.find(x=>x.color===color)).filter(Boolean).forEach(c=>mini.append(img(c)))}
 function layout(){
@@ -130,7 +134,7 @@ function layout(){
     let b=capNodes.get(c.id);if(!b){b=el('button','cap');b.type='button';b.addEventListener('click',()=>openCap(c.id));capNodes.set(c.id,b);holder.append(b)}
     const currentSrc=safeImage(c.image)||'assets/placeholder.svg';if(!b.firstChild||b.firstChild.getAttribute('src')!==currentSrc)b.replaceChildren(img(c));
     b.firstChild.style.rotate=rotationFor(c)+'deg';
-    b.setAttribute('aria-label',c.id+' '+title(c));b.title=c.id+' · '+title(c);b.style.width=size+'px';b.style.height=size+'px';b.style.opacity=1;b.style.pointerEvents='auto';b.tabIndex=0;
+    b.setAttribute('aria-label',c.id+' '+title(c)+(c.variant?' · '+c.variant:''));b.title=c.id+' · '+title(c)+(c.variant?' · '+c.variant:'');b.style.width=size+'px';b.style.height=size+'px';b.style.opacity=1;b.style.pointerEvents='auto';b.tabIndex=0;
     const r=Math.floor(i/cols), j=i%cols, count=Math.min(cols,n-r*cols);
     const angle=i*2.39996323, distance=gap*.66*Math.sqrt(i);
     const ox=spiral?cx+Math.cos(angle)*distance-size/2:cx-(count-1)*gap/2+j*gap-size/2+(r%2?size*.06:0);
@@ -141,17 +145,18 @@ function layout(){
  }
  board.style.height=Math.max(440,y+maxH+16)+'px';
 }
-function renderGallery(){const g=$('#gallery');g.replaceChildren();for(const c of current()){const b=el('button','gallery-card');b.append(img(c,true),el('strong','',title(c)),el('span','',c.id+' · '+(c.country||'País sin identificar')),el('span','',c.verified?'Revisada':'Por revisar'));if(referenceFor(c))b.append(el('span','gallery-ref','Foto de referencia'));b.addEventListener('click',()=>openCap(c.id));g.append(b)}if(!current().length)g.append(el('p','empty','No hay chapas que coincidan.'))}
-function renderStats(){const target=$('#stats');target.replaceChildren();const grid=el('div','stats-grid');let curr=current();for(const [key,name] of [['color','Colores'],['country','Origen de la marca'],['brand','Marcas'],['kind','Tipos de bebida'],['year','Años'],['tray','Expositores']]){const card=el('div','stat-card');card.append(el('h2','',name));const rows=groups(curr,key),max=rows[0]?.[1].length||1;for(const [label,caps] of rows.slice(0,12)){const row=el('div','bar-row');row.append(el('span','',label));const track=el('div','track'),fill=el('div','fill');fill.style.width=(caps.length/max*100)+'%';if(key==='color')fill.style.background=colorCSS[label]||'#7b867d';track.append(fill);row.append(track,el('span','',caps.length));card.append(row)}if(rows.length>12)card.append(el('small','', '+'+(rows.length-12)+' categorías'));grid.append(card)}target.append(grid)}
-function render(){updateHero();let n=current().length;$('#visibleCount').textContent=n+' de '+list.length+' chapas · '+list.filter(c=>!c.verified).length+' por revisar';$('#board').hidden=view!=='piles'||group==='tray';$('#trayBoard').hidden=view!=='piles'||group!=='tray';$('#moveMode').hidden=!canEdit()||view!=='piles'||group!=='tray';$('#add').hidden=!canEdit();$('.import').hidden=!canEdit();$('#export').hidden=!canEdit();if($('#moveMode').hidden){moving=false;selectedMove=null;$('#moveMode').setAttribute('aria-pressed','false');$('#moveMode').textContent='Reorganizar'}$('#gallery').hidden=view!=='gallery';$('#stats').hidden=view!=='stats';$('#zoomOut').hidden=$('#zoomIn').hidden=view!=='piles';if(view==='piles')layout();else if(view==='gallery')renderGallery();else renderStats()}
+function renderGallery(){const g=$('#gallery');g.replaceChildren();for(const c of current()){const b=el('button','gallery-card');b.append(img(c,true),el('strong','',title(c)),el('span','gallery-variant',c.variant||'—'),el('span','gallery-meta',c.id+' · '+(c.country||'Origen sin identificar')),el('span','gallery-pickup',c.pickupCountry?'Recogida: '+c.pickupCountry:''));if(referenceFor(c))b.append(el('span','gallery-ref','Foto de referencia'));b.addEventListener('click',()=>openCap(c.id));g.append(b)}if(!current().length)g.append(el('p','empty','No hay chapas que coincidan.'))}
+function renderStats(){const target=$('#stats');target.replaceChildren();const grid=el('div','stats-grid');let curr=current();for(const [key,name] of [['color','Colores'],['country','Origen de la marca'],['pickupCountry','País de recogida'],['variant','Variantes'],['brand','Marcas'],['kind','Tipos de bebida'],['year','Años'],['tray','Expositores']]){const card=el('div','stat-card');card.append(el('h2','',name));const rows=groups(curr,key),max=rows[0]?.[1].length||1;for(const [label,caps] of rows.slice(0,12)){const row=el('div','bar-row');row.append(el('span','',label));const track=el('div','track'),fill=el('div','fill');fill.style.width=(caps.length/max*100)+'%';if(key==='color')fill.style.background=colorCSS[label]||'#7b867d';track.append(fill);row.append(track,el('span','',caps.length));card.append(row)}if(rows.length>12)card.append(el('small','', '+'+(rows.length-12)+' categorías'));grid.append(card)}target.append(grid)}
+function render(){updateHero();let n=current().length;$('#visibleCount').textContent=n+' de '+list.length+' chapas · '+list.filter(c=>!c.verified).length+' por revisar';$('#board').hidden=view!=='piles'||group==='tray';$('#trayBoard').hidden=view!=='piles'||group!=='tray';$('#moveMode').hidden=!canEdit()||view!=='piles'||group!=='tray';$('#add').hidden=!canEdit();$('#saveReview').hidden=!canEdit()||metadataPending===0;$('.import').hidden=!canEdit();$('#export').hidden=!canEdit();if($('#moveMode').hidden){moving=false;selectedMove=null;$('#moveMode').setAttribute('aria-pressed','false');$('#moveMode').textContent='Reorganizar'}$('#gallery').hidden=view!=='gallery';$('#stats').hidden=view!=='stats';$('#map').hidden=view!=='map';$('#zoomOut').hidden=$('#zoomIn').hidden=view!=='piles';if(view==='piles')layout();else if(view==='gallery')renderGallery();else if(view==='map')renderMap();else renderStats()}
 $$('.nav').forEach(b=>b.onclick=()=>{view=b.dataset.view;$$('.nav').forEach(x=>x.classList.toggle('active',x===b));render()});
 $$('[data-group]').forEach(b=>b.onclick=()=>{group=b.dataset.group;$$('[data-group]').forEach(x=>x.classList.toggle('selected',x===b));if(view!=='piles'){$('[data-view=piles]').click()}else render()});
 $('#moveMode').onclick=()=>{if(!canEdit())return;moving=!moving;selectedMove=null;$('#moveMode').setAttribute('aria-pressed',String(moving));$('#moveMode').textContent=moving?'Terminar':'Reorganizar';renderTrays()};
 $('#search').addEventListener('input',render);$('#statusFilter').onchange=render;
 $('#zoomOut').onclick=()=>{zoom=Math.max(.6,zoom-.14);layout()};$('#zoomIn').onclick=()=>{zoom=Math.min(1.7,zoom+.14);layout()};
 window.addEventListener('resize',()=>{clearTimeout(window._resize);window._resize=setTimeout(layout,100)});
-function openCap(id){if(!id&&!canEdit())return;cropEditor.clear();$('#cropReopen').hidden=true;const c=list.find(c=>c.id===id)||{id:'',color:'',tray:'',verified:false};active=c.id;imageDraft=c.image||'';rotationDraft=rotationFor(c);$('#detailId').textContent=c.id||'Nueva pieza';$('#detailTitle').textContent=c.id?title(c):'Añadir chapa';$('#detailImage').src=safeImage(c.image)||'assets/placeholder.svg';$('#detailImage').style.rotate=rotationDraft+'deg';showReferenceCredit(c);$('#source').textContent=c.source?'Origen: '+c.source+' · '+(c.verified?'Ficha revisada':'identificación provisional'):'Nueva pieza de la colección';$('#deleteCap').hidden=!c.id||!canEdit();const f=$('#editForm');f.classList.toggle('read-only',!canEdit());for(const k of ['brand','country','color','year','kind','tray','row','col','notes'])f.elements[k].value=c[k]||'';f.elements.verified.checked=!!c.verified;for(const field of f.querySelectorAll('.fields input,.fields select,.fields textarea'))field.disabled=!canEdit();$('#imageFile').value='';$('#detail').showModal()}
+function openCap(id){if(!id&&!canEdit())return;cropEditor.clear();$('#cropReopen').hidden=true;const c=list.find(c=>c.id===id)||{id:'',color:'',tray:'',verified:false};active=c.id;imageDraft=c.image||'';rotationDraft=rotationFor(c);$('#detailId').textContent=c.id||'Nueva pieza';$('#detailTitle').textContent=c.id?title(c):'Añadir chapa';$('#detailImage').src=safeImage(c.image)||'assets/placeholder.svg';$('#detailImage').style.rotate=rotationDraft+'deg';showReferenceCredit(c);$('#source').textContent=c.source?'Origen: '+c.source+' · '+(c.verified?'Ficha revisada':'identificación provisional'):'Nueva pieza de la colección';$('#deleteCap').hidden=!c.id||!canEdit();const f=$('#editForm');f.classList.toggle('read-only',!canEdit());for(const k of ['name','brand','variant','country','pickupCountry','color','year','kind','tray','row','col','notes'])f.elements[k].value=c[k]||(!id&&k==='pickupCountry'?'España':'');f.elements.verified.checked=!!c.verified;for(const field of f.querySelectorAll('.fields input,.fields select,.fields textarea'))field.disabled=!canEdit();$('#imageFile').value='';$('#detail').showModal()}
 $('#add').onclick=()=>openCap(null);
+$('#saveReview').onclick=()=>{if(canEdit()&&metadataPending&&confirm('¿Guardar la revisión de '+metadataPending+' fichas en el catálogo? Se conservan las fotos y posiciones.'))persist()};
 $$('dialog .close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $$('[data-rotate]').forEach(b=>b.onclick=()=>{if(!canEdit())return;rotationDraft=((rotationDraft+Number(b.dataset.rotate))%360+360)%360;$('#detailImage').style.rotate=rotationDraft+'deg'});
 const cropEditor=new CapCropEditor($('#cropDialog'),data=>{
@@ -178,12 +183,12 @@ async function persist(){
   const {data,error}=await client.from('xinixapas_public_catalog').update({catalog:snapshot,revision:rev+1}).eq('id',1).eq('revision',rev).select('revision').maybeSingle();
   if(error)throw error;
   if(!data)throw Error('El catálogo cambió desde otro dispositivo o ya no tienes permiso.');
-  list=normalizePositions(snapshot);cloudRevision=data.revision;
+  list=normalizePositions(snapshot);metadataPending=0;cloudRevision=data.revision;
   notice('Cambios publicados');
  }catch(e){notice('No se guardaron los cambios: '+e.message);await pullCloud();}
  finally{busy=false;render();accountUI()}
 }
-$('#editForm').onsubmit=e=>{e.preventDefault();if(!canEdit())return;if(!imageDraft){notice('Añade una fotografía de la chapa');return}const f=e.currentTarget,fields=Object.fromEntries(new FormData(f)),old=list.find(c=>c.id===active);const next={...old,id:active||'X'+Date.now(),brand:fields.brand.trim(),country:fields.country.trim(),color:fields.color,year:fields.year,kind:fields.kind,tray:fields.tray?Number(fields.tray):'',row:fields.row?Number(fields.row):'',col:fields.col?Number(fields.col):'',notes:fields.notes,verified:f.elements.verified.checked,image:imageDraft,rotation:rotationDraft};if(next.tray&&next.row&&next.col&&!validSlot(next.tray,next.row,next.col)){notice('La posición no existe en este expositor');return}if(next.tray&&next.row&&next.col){const other=atSlot(next.tray,next.row,next.col);if(other&&other.id!==next.id){if(!old){notice('La casilla está ocupada. Escoge otra posición.');return}if(!confirm('¿Intercambiar posiciones con '+other.id+'?'))return;Object.assign(other,posOf(old))}}if(old){list=list.map(c=>c.id===active?next:c)}else list=[...list,next];list=normalizePositions(list);$('#detail').close();persist()};
+$('#editForm').onsubmit=e=>{e.preventDefault();if(!canEdit())return;if(!imageDraft){notice('Añade una fotografía de la chapa');return}const f=e.currentTarget,fields=Object.fromEntries(new FormData(f)),old=list.find(c=>c.id===active);const next={...old,metadataReviewed:true,id:active||'X'+Date.now(),name:fields.name.trim(),brand:fields.brand.trim(),variant:fields.variant.trim(),country:fields.country.trim(),pickupCountry:fields.pickupCountry.trim(),color:fields.color,year:fields.year,kind:fields.kind,tray:fields.tray?Number(fields.tray):'',row:fields.row?Number(fields.row):'',col:fields.col?Number(fields.col):'',notes:fields.notes,verified:f.elements.verified.checked,image:imageDraft,rotation:rotationDraft};if(next.tray&&next.row&&next.col&&!validSlot(next.tray,next.row,next.col)){notice('La posición no existe en este expositor');return}if(next.tray&&next.row&&next.col){const other=atSlot(next.tray,next.row,next.col);if(other&&other.id!==next.id){if(!old){notice('La casilla está ocupada. Escoge otra posición.');return}if(!confirm('¿Intercambiar posiciones con '+other.id+'?'))return;Object.assign(other,posOf(old))}}if(old){list=list.map(c=>c.id===active?next:c)}else list=[...list,next];list=normalizePositions(list);$('#detail').close();persist()};
 $('#deleteCap').onclick=()=>{if(!canEdit())return;if(confirm('¿Eliminar esta chapa del catálogo?')){list=list.filter(c=>c.id!==active);$('#detail').close();persist()}};
 $('#export').onclick=()=>{const blob=new Blob([JSON.stringify(list,null,2)],{type:'application/json'}),a=el('a');a.href=URL.createObjectURL(blob);a.download='Xinixapas-catalogo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#import').onchange=async e=>{if(!canEdit())return;try{const imported=JSON.parse(await e.target.files[0].text());if(!Array.isArray(imported)||!imported.every(c=>c&&typeof c.id==='string'&&typeof c.brand==='string'&&safeImage(c.image))||new Set(imported.map(c=>c.id)).size!==imported.length)throw Error('Formato inválido');if(confirm('¿Sustituir el catálogo actual por esta copia?')){list=normalizePositions(imported);persist()}}catch{notice('Archivo no válido')}e.target.value=''};
@@ -199,7 +204,7 @@ async function pullCloud(){
  if(!client)return false;
  try{const {data,error}=await client.from('xinixapas_public_catalog').select('catalog,revision').eq('id',1).single();
   if(error||!data)throw error||Error('Catálogo no disponible');
-  list=normalizePositions(data.catalog);cloudRevision=data.revision;$('#footerText').textContent='XiniXapas · Catálogo público sincronizado';return true;
+  list=normalizePositions(enrichMetadata(data.catalog));cloudRevision=data.revision;$('#footerText').textContent='XiniXapas · Catálogo público sincronizado';return true;
  }catch(e){cloudRevision=null;notice('No se pudo actualizar el catálogo; se muestra la última copia disponible.');return false}
  finally{render()}
 }
