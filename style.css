@@ -121,3 +121,37 @@
 .carousel-arrow .chevron{display:block;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0}
 .carousel-arrow .chevron.previous{transform:translateX(2px) rotate(135deg)}
 .carousel-arrow .chevron.next{transform:translateX(-2px) rotate(-45deg)}
+
+/* Each like control is a sibling of the main cap button; no nested buttons. */
+.social-cap{position:relative;overflow:visible}
+.cap.social-cap{position:absolute}
+.cap-open{background:none;border:0;padding:0;width:100%;height:100%;display:block;text-align:inherit;color:inherit;min-width:0;cursor:pointer}
+.cap .cap-open,.tray-cell .cap-open,.favorite-cap .cap-open{display:grid;place-items:center}
+.gallery-card .cap-open{height:auto}
+.social-controls{position:absolute;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .15s}
+.social-cap:hover .social-controls,.social-cap:focus-within .social-controls{opacity:1}
+.social-heart{pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #fff9;border-radius:50%;width:26px;height:26px;display:grid;place-items:center;padding:0;line-height:1;font-size:21px;color:#a93e35;background:#fffcf5e8;box-shadow:0 2px 6px #0003}
+.social-cap:hover .social-heart,.social-cap:focus-within .social-heart{pointer-events:auto}
+.social-heart:focus-visible{opacity:1;pointer-events:auto}
+.social-heart.liked{color:#c33c39}
+.social-count{position:absolute;left:50%;top:calc(50% + 15px);transform:translateX(-50%);padding:1px 5px;border-radius:10px;font-size:10px;line-height:16px;background:#fffcf5;color:#a93e35;white-space:nowrap;box-shadow:0 1px 4px #0002}
+.gallery-card .social-controls{height:110px;inset:0 0 auto}
+.tray-cell.filtered .social-controls,#trayBoard.moving .social-controls{display:none!important}
+.tray-cell:focus-within,.cap.social-cap:focus-within,.gallery-card:focus-within{z-index:9}
+.cap.social-cap:focus-within img,.tray-cell.social-cap:focus-within img{scale:1.24}
+.detail-community{display:flex;align-items:center;margin-bottom:12px}
+.detail-community .social-controls{position:static;opacity:1;pointer-events:auto;display:inline-flex;align-items:center;gap:8px}
+.detail-community .social-heart,.detail-community .social-count{position:static;transform:none;pointer-events:auto}
+.account-button{display:flex;align-items:center;gap:7px;max-width:180px;padding:7px 10px;min-width:0}
+#accountLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-avatar{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;overflow:hidden;font-size:15px}
+.profile-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-avatar.large{width:60px;height:60px;font-size:32px}
+.profile-heading{display:flex;align-items:center;gap:12px}
+.profile-heading small{display:block;color:var(--muted)}
+#signupFields,#profileFields{display:grid;gap:10px}
+.profile-hint{margin:0;color:var(--muted);font-size:11px}
+.profile-upload{cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:10px;text-align:center;background:var(--white)}
+#authForm select{border:1px solid var(--line);border-radius:5px;background:var(--white);padding:9px;color:var(--ink)}
+.subbar #sortFilter{max-width:150px;margin-left:0}
+@media(hover:none){.social-cap:focus-within .social-controls{opacity:1}.detail-community .social-heart{min-width:34px;min-height:34px}}

@@ -82,17 +82,17 @@ function renderTrays(){
   const scroll=el('div','tray-scroll'),grid=el('div','tray-grid');grid.style.setProperty('--cell',size+'px');grid.append(el('span'));
   for(let col=1;col<=14;col++)grid.append(el('span','column',col));
   for(let row=1;row<=rows;row++){grid.append(el('span','row-num',row));
-   for(let col=1;col<=14;col++){const c=atSlot(t,row,col),b=el('button','tray-cell '+(c?'occupied':'empty-cell'));b.type='button';
+   for(let col=1;col<=14;col++){const c=atSlot(t,row,col),b=c?shell('tray-cell occupied',c,()=>trayClick(c,t,row,col)):el('button','tray-cell empty-cell');if(!c)b.type='button';
     Object.assign(b.dataset,{tray:t,row,col});b.setAttribute('aria-label',(c?c.id+' '+galleryTitle(c)+(c.variant?' · '+c.variant:''):'Casilla vacía')+' · Expositor '+t+', fila '+row+', columna '+col);b.title=b.getAttribute('aria-label');
-    if(c){b.append(img(c));b.classList.toggle('filtered',!visible.has(c.id));b.classList.toggle('selected-slot',selectedMove===c.id);b.addEventListener('pointerdown',e=>beginDrag(e,c))}
+    if(c){b.querySelector('.cap-open').append(img(c));b.classList.toggle('filtered',!visible.has(c.id));b.classList.toggle('selected-slot',selectedMove===c.id);b.addEventListener('pointerdown',e=>beginDrag(e,c))}
     else b.disabled=!moving;
-    b.addEventListener('click',()=>trayClick(c,t,row,col));grid.append(b)
+    if(!c)b.addEventListener('click',()=>trayClick(c,t,row,col));grid.append(b)
    }
   }
   scroll.append(grid);section.append(h,scroll);board.append(section)
  }
  const unassigned=list.filter(c=>!TRAY_ROWS[Number(c.tray)]);
- if(unassigned.length){const sect=el('section','tray-panel'),head=el('div','tray-head'),g=el('div','unassigned-grid');head.append(el('h2','','Sin asignar'),el('small','',unassigned.length+' chapas'));for(const c of unassigned){const b=el('button','tray-cell occupied');b.append(img(c));b.classList.toggle('filtered',!visible.has(c.id));b.title=c.id+' '+galleryTitle(c)+(c.variant?' · '+c.variant:'');b.setAttribute('aria-label',b.title);b.classList.toggle('selected-slot',selectedMove===c.id);b.onclick=()=>trayClick(c,0,0,0);b.addEventListener('pointerdown',e=>beginDrag(e,c));g.append(b)}sect.append(head,g);board.append(sect)}
+ if(unassigned.length){const sect=el('section','tray-panel'),head=el('div','tray-head'),g=el('div','unassigned-grid');head.append(el('h2','','Sin asignar'),el('small','',unassigned.length+' chapas'));for(const c of unassigned){const b=shell('tray-cell occupied',c,()=>trayClick(c,0,0,0));b.querySelector('.cap-open').append(img(c));b.classList.toggle('filtered',!visible.has(c.id));b.title=c.id+' '+galleryTitle(c)+(c.variant?' · '+c.variant:'');b.setAttribute('aria-label',b.title);b.classList.toggle('selected-slot',selectedMove===c.id);b.addEventListener('pointerdown',e=>beginDrag(e,c));g.append(b)}sect.append(head,g);board.append(sect)}
 }
 
 const colorCSS={'Rojo':'#c4453c','Naranja':'#df8744','Amarillo':'#c8aa38','Verde':'#4f8956','Turquesa':'#59a5a1','Azul':'#4264a8','Morado':'#8c609c','Negro':'#303536','Blanco / plata':'#9daba6','Gris / metálico':'#898c80','Dorado':'#ad8842','Multicolor':'#a36556'};
@@ -117,7 +117,7 @@ const referenceFor=c=>originalImage(c)?window.CAP_REFERENCES?.[c.id]:null;
 function img(c,gallery=false){const a=el('img'),original=safeImage(c.image)||'assets/placeholder.svg',ref=gallery&&referenceFor(c);a.src=ref?ref.image:original;a.style.rotate=(ref?0:rotationFor(c))+'deg';a.alt=title(c);a.draggable=false;if(ref)a.addEventListener('error',()=>{a.src=original;a.style.rotate=rotationFor(c)+'deg';a.closest('.gallery-card')?.querySelector('.gallery-ref')?.remove()},{once:true});return a}
 function showReferenceCredit(c){const target=$('#referenceCredit'),ref=referenceFor(c);target.replaceChildren();target.hidden=!ref;if(!ref)return;const a=el('a','','Wikimedia Commons · '+ref.author),license=el('a','',ref.license);a.href=ref.url;license.href=ref.licenseUrl;for(const link of [a,license]){link.target='_blank';link.rel='noopener noreferrer'}target.append('Foto de referencia en galería: ',a,' · ',license,'. '+ref.changes+' La imagen de esta ficha es tu fotografía original.')}
 
-function current(){const s=$('#search').value.toLowerCase().trim(),st=$('#statusFilter').value,sz=$('#sizeFilter').value;return list.filter(c=>(sz==='all'||sizeFor(c)===sz)&&(st==='all'||(st==='verified'?c.verified:!c.verified))&&(!s||[c.id,c.name,c.brand,c.variant,c.country,c.pickupCountry,c.kind,c.color,c.notes,c.year,c.tray,sizeFor(c)].join(' ').toLowerCase().includes(s)))}
+function current(){const s=$('#search').value.toLowerCase().trim(),st=$('#statusFilter').value,sz=$('#sizeFilter').value;return list.filter(c=>(view!=='mine'||myLikes.has(c.id))&&(sz==='all'||sizeFor(c)===sz)&&(st==='all'||(st==='verified'?c.verified:!c.verified))&&(!s||[c.id,c.name,c.brand,c.variant,c.country,c.pickupCountry,c.kind,c.color,c.notes,c.year,c.tray,sizeFor(c)].join(' ').toLowerCase().includes(s)))}
 function groups(items,key){const map=new Map();items.forEach(c=>{const d=display(c,key);if(!map.has(d))map.set(d,[]);map.get(d).push(c)});return [...map.entries()].sort((a,b)=>a[0]==='Sin identificar'?1:b[0]==='Sin identificar'?-1:b[1].length-a[1].length||a[0].localeCompare(b[0],'es'))}
 const isFavorite=c=>c.favorite===true;
 // Three identical runs only when there is overflow. Wrapping by an exact
@@ -136,10 +136,10 @@ function syncFavoriteArrows(){
  pause.querySelector('span').textContent=favoritePaused?'▶':'Ⅱ';
 }
 function favoriteButton(c,copy=false){
- const b=el('button','favorite-cap');b.type='button';
+ const b=shell('favorite-cap',c,()=>openCap(c.id),copy);
  b.title=c.id+' · '+galleryTitle(c)+(c.variant?' · '+c.variant:'');b.setAttribute('aria-label',b.title);
  if(copy){b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.dataset.copy='true'}
- b.append(img(c,true));b.onclick=()=>openCap(c.id);return b;
+ b.querySelector('.cap-open').append(img(c,true));return b;
 }
 function wrapFavoritePosition(){
  const track=$('#favoriteTrack');
@@ -207,7 +207,7 @@ requestAnimationFrame(favoriteFrame);
 function updateFavoriteToggle(){
  const button=$('#favoriteToggle');button.hidden=!canEdit();
  button.setAttribute('aria-pressed',String(favoriteDraft));button.querySelector('.star').textContent=favoriteDraft?'★':'☆';
- $('#favoriteToggleText').textContent=favoriteDraft?'En favoritas':'Añadir a favoritas';
+ $('#favoriteToggleText').textContent=favoriteDraft?'Destacada en el carrusel':'Destacar en el carrusel';
  $('#favoriteBadge').hidden=canEdit()||!favoriteDraft;
 }
 $('#favoriteToggle').onclick=()=>{if(canEdit()){favoriteDraft=!favoriteDraft;updateFavoriteToggle()}};
@@ -232,9 +232,9 @@ function layout(){
   if(x+bw>w-12&&x>18){x=18;y+=maxH+14;maxH=0}
   const cx=x+bw/2, label=el('div','group-label',name);label.style.left=cx+'px';label.style.top=(y+3)+'px';label.append(el('small','',n+' '+(n===1?'chapa':'chapas')));labels.append(label);
   arr.forEach((c,i)=>{
-    let b=capNodes.get(c.id);if(!b){b=el('button','cap');b.type='button';b.addEventListener('click',()=>openCap(c.id));capNodes.set(c.id,b);holder.append(b)}
-    const currentSrc=safeImage(c.image)||'assets/placeholder.svg';if(!b.firstChild||b.firstChild.getAttribute('src')!==currentSrc)b.replaceChildren(img(c));
-    b.firstChild.style.rotate=rotationFor(c)+'deg';
+    let b=capNodes.get(c.id);if(!b){b=shell('cap',c,()=>openCap(c.id));capNodes.set(c.id,b);holder.append(b)}
+    const photo=b.querySelector('.cap-open'),currentSrc=safeImage(c.image)||'assets/placeholder.svg';if(!photo.firstChild||photo.firstChild.getAttribute('src')!==currentSrc)photo.replaceChildren(img(c));
+    photo.firstChild.style.rotate=rotationFor(c)+'deg';refreshSocialControl(b.querySelector('.social-controls'));
     b.setAttribute('aria-label',c.id+' '+galleryTitle(c)+(c.variant?' · '+c.variant:''));b.title=c.id+' · '+galleryTitle(c)+(c.variant?' · '+c.variant:'');b.style.width=size+'px';b.style.height=size+'px';b.style.opacity=1;b.style.pointerEvents='auto';b.tabIndex=0;
     const r=Math.floor(i/cols), j=i%cols, count=Math.min(cols,n-r*cols);
     const angle=i*2.39996323, distance=gap*.66*Math.sqrt(i);
@@ -246,16 +246,16 @@ function layout(){
  }
  board.style.height=Math.max(440,y+maxH+16)+'px';
 }
-function renderGallery(){const g=$('#gallery');g.replaceChildren();for(const c of current()){const b=el('button','gallery-card');if(isFavorite(c))b.append(el('span','gallery-favorite','★'));b.append(img(c,true),el('strong','',galleryTitle(c)),el('span','gallery-variant',c.variant||'—'),el('span','gallery-meta',c.id+' · '+(c.country||'Origen sin identificar')),el('span','gallery-pickup',c.pickupCountry?'Recogida: '+c.pickupCountry:''));if(referenceFor(c))b.append(el('span','gallery-ref','Foto de referencia'));b.addEventListener('click',()=>openCap(c.id));g.append(b)}if(!current().length)g.append(el('p','empty','No hay chapas que coincidan.'))}
+function renderGallery(){const g=$('#gallery');g.replaceChildren();let items=current();if($('#sortFilter').value==='popularity')items=items.slice().sort((a,b)=>totalLikes(b.id)-totalLikes(a.id)||a.id.localeCompare(b.id,'es'));for(const c of items)g.append(socialGallery(c));if(!items.length)g.append(el('p','empty',view==='mine'?'Todavía no tienes chapas favoritas. Pulsa un corazón en la colección para añadirlas.':'No hay chapas que coincidan.'))}
 function renderStats(){const target=$('#stats');target.replaceChildren();const grid=el('div','stats-grid');let curr=current();for(const [key,name] of [['size','Tamaños'],['color','Colores'],['country','Origen de la marca'],['pickupCountry','País de recogida'],['variant','Variantes'],['brand','Marcas'],['kind','Tipos de bebida'],['year','Años'],['tray','Expositores']]){const card=el('div','stat-card');card.append(el('h2','',name));const rows=groups(curr,key),max=rows[0]?.[1].length||1;for(const [label,caps] of rows.slice(0,12)){const row=el('div','bar-row');row.append(el('span','',label));const track=el('div','track'),fill=el('div','fill');fill.style.width=(caps.length/max*100)+'%';if(key==='color')fill.style.background=colorCSS[label]||'#7b867d';track.append(fill);row.append(track,el('span','',caps.length));card.append(row)}if(rows.length>12)card.append(el('small','', '+'+(rows.length-12)+' categorías'));grid.append(card)}target.append(grid)}
-function render(){updateHero();let n=current().length;$('#visibleCount').textContent=n+' de '+list.length+' chapas · '+list.filter(c=>!c.verified).length+' por revisar';$('#board').hidden=view!=='piles'||group==='tray';$('#trayBoard').hidden=view!=='piles'||group!=='tray';$('#moveMode').hidden=!canEdit()||view!=='piles'||group!=='tray';$('#add').hidden=!canEdit();$('#saveReview').hidden=!canEdit()||metadataPending===0;$('.import').hidden=!canEdit();$('#export').hidden=!canEdit();if($('#moveMode').hidden){moving=false;selectedMove=null;$('#moveMode').setAttribute('aria-pressed','false');$('#moveMode').textContent='Reorganizar'}$('#gallery').hidden=view!=='gallery';$('#stats').hidden=view!=='stats';$('#map').hidden=view!=='map';$('#zoomOut').hidden=$('#zoomIn').hidden=view!=='piles';if(view==='piles')layout();else if(view==='gallery')renderGallery();else if(view==='map')renderMap();else renderStats()}
-$$('.nav').forEach(b=>b.onclick=()=>{view=b.dataset.view;$$('.nav').forEach(x=>x.classList.toggle('active',x===b));render()});
-$$('[data-group]').forEach(b=>b.onclick=()=>{group=b.dataset.group;$$('[data-group]').forEach(x=>x.classList.toggle('selected',x===b));if(view!=='piles'){$('[data-view=piles]').click()}else render()});
+function render(){updateHero();let n=current().length;$('#visibleCount').textContent=n+' de '+list.length+' chapas · '+list.filter(c=>!c.verified).length+' por revisar';$('#board').hidden=view!=='piles'||group==='tray';$('#trayBoard').hidden=view!=='piles'||group!=='tray';$('#moveMode').hidden=!canEdit()||view!=='piles'||group!=='tray';$('#add').hidden=!canEdit();$('#saveReview').hidden=!canEdit()||metadataPending===0;$('.import').hidden=!canEdit();$('#export').hidden=!canEdit();if($('#moveMode').hidden){moving=false;selectedMove=null;$('#moveMode').setAttribute('aria-pressed','false');$('#moveMode').textContent='Reorganizar'}$('#gallery').hidden=view!=='gallery'&&view!=='mine';$('#sortFilter').hidden=!communityReady||(view!=='gallery'&&view!=='mine');$('#popularGroup').hidden=!communityReady;$('#mineNav').hidden=!communityReady||!session;$('#stats').hidden=view!=='stats';$('#map').hidden=view!=='map';$('#zoomOut').hidden=$('#zoomIn').hidden=view!=='piles';if(view==='piles')layout();else if(view==='gallery'||view==='mine')renderGallery();else if(view==='map')renderMap();else renderStats();refreshSocial()}
+$$('.nav').forEach(b=>b.onclick=()=>{view=b.dataset.view;if(view==='mine'&&!session)view='gallery';$$('.nav').forEach(x=>x.classList.toggle('active',x===b));render()});
+$$('[data-group]').forEach(b=>b.onclick=()=>{if(b.dataset.group==='popularity'){if(!communityReady)return;$('#sortFilter').value='popularity';$('[data-view=gallery]').click();return}group=b.dataset.group;$$('[data-group]').forEach(x=>x.classList.toggle('selected',x===b));if(view!=='piles'){$('[data-view=piles]').click()}else render()});
 $('#moveMode').onclick=()=>{if(!canEdit())return;moving=!moving;selectedMove=null;$('#moveMode').setAttribute('aria-pressed',String(moving));$('#moveMode').textContent=moving?'Terminar':'Reorganizar';renderTrays()};
-$('#search').addEventListener('input',render);$('#statusFilter').onchange=render;$('#sizeFilter').onchange=render;
+$('#search').addEventListener('input',render);$('#statusFilter').onchange=render;$('#sizeFilter').onchange=render;$('#sortFilter').onchange=render;
 $('#zoomOut').onclick=()=>{zoom=Math.max(.6,zoom-.14);layout()};$('#zoomIn').onclick=()=>{zoom=Math.min(1.7,zoom+.14);layout()};
 window.addEventListener('resize',()=>{clearTimeout(window._resize);window._resize=setTimeout(layout,100)});
-function openCap(id){if(!id&&!canEdit())return;cropEditor.clear();$('#cropReopen').hidden=true;const c=list.find(c=>c.id===id)||{id:'',color:'',tray:'',verified:false};active=c.id;favoriteDraft=isFavorite(c);updateFavoriteToggle();imageDraft=c.image||'';rotationDraft=rotationFor(c);$('#detailId').textContent=c.id||'Nueva pieza';$('#detailTitle').textContent=c.id?title(c):'Añadir chapa';$('#detailImage').src=safeImage(c.image)||'assets/placeholder.svg';$('#detailImage').style.rotate=rotationDraft+'deg';showReferenceCredit(c);$('#source').textContent=c.source?'Origen: '+c.source+' · '+(c.verified?'Ficha revisada':'identificación provisional'):'Nueva pieza de la colección';$('#deleteCap').hidden=!c.id||!canEdit();const f=$('#editForm');f.classList.toggle('read-only',!canEdit());for(const k of ['name','brand','variant','country','pickupCountry','color','year','kind','tray','row','col','notes'])f.elements[k].value=c[k]||(!id&&k==='pickupCountry'?'España':'');f.elements.size.value=sizeFor(c);f.elements.verified.checked=!!c.verified;for(const field of f.querySelectorAll('.fields input,.fields select,.fields textarea'))field.disabled=!canEdit();$('#imageFile').value='';$('#detail').showModal()}
+function openCap(id){if(!id&&!canEdit())return;cropEditor.clear();$('#cropReopen').hidden=true;const c=list.find(c=>c.id===id)||{id:'',color:'',tray:'',verified:false};active=c.id;$('#detailCommunity').replaceChildren();$('#detailCommunity').hidden=!c.id||!communityReady;if(c.id)$('#detailCommunity').append(socialControls(c));favoriteDraft=isFavorite(c);updateFavoriteToggle();imageDraft=c.image||'';rotationDraft=rotationFor(c);$('#detailId').textContent=c.id||'Nueva pieza';$('#detailTitle').textContent=c.id?title(c):'Añadir chapa';$('#detailImage').src=safeImage(c.image)||'assets/placeholder.svg';$('#detailImage').style.rotate=rotationDraft+'deg';showReferenceCredit(c);$('#source').textContent=c.source?'Origen: '+c.source+' · '+(c.verified?'Ficha revisada':'identificación provisional'):'Nueva pieza de la colección';$('#deleteCap').hidden=!c.id||!canEdit();const f=$('#editForm');f.classList.toggle('read-only',!canEdit());for(const k of ['name','brand','variant','country','pickupCountry','color','year','kind','tray','row','col','notes'])f.elements[k].value=c[k]||(!id&&k==='pickupCountry'?'España':'');f.elements.size.value=sizeFor(c);f.elements.verified.checked=!!c.verified;for(const field of f.querySelectorAll('.fields input,.fields select,.fields textarea'))field.disabled=!canEdit();$('#imageFile').value='';$('#detail').showModal()}
 $('#add').onclick=()=>openCap(null);
 $('#saveReview').onclick=()=>{if(canEdit()&&metadataPending&&confirm('¿Guardar la revisión de '+metadataPending+' fichas en el catálogo? Se conservan las fotos y posiciones.'))persist()};
 $$('dialog .close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -294,13 +294,23 @@ $('#deleteCap').onclick=()=>{if(!canEdit())return;if(confirm('¿Eliminar esta ch
 $('#export').onclick=()=>{const blob=new Blob([JSON.stringify(list,null,2)],{type:'application/json'}),a=el('a');a.href=URL.createObjectURL(blob);a.download='Xinixapas-catalogo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#import').onchange=async e=>{if(!canEdit())return;try{const imported=JSON.parse(await e.target.files[0].text());if(!Array.isArray(imported)||!imported.every(c=>c&&typeof c.id==='string'&&typeof c.brand==='string'&&safeImage(c.image))||new Set(imported.map(c=>c.id)).size!==imported.length)throw Error('Formato inválido');if(confirm('¿Sustituir el catálogo actual por esta copia?')){list=normalizePositions(imported);persist()}}catch{notice('Archivo no válido')}e.target.value=''};
 function accountUI(msg=''){
- const active=!!session;$('#syncDot').classList.toggle('online',canEdit());
- $('#accountStatus').textContent=recovery?'Define una contraseña nueva.':active&&isAdmin?'Administrador · '+(busy?'guardando':cloudRevision===null?'sin conexión':'catálogo sincronizado'):active?'Esta cuenta no tiene permisos de administración.':'La colección es pública. Solo el administrador puede editarla.';
- $('#account').firstChild.textContent=canEdit()?'Administrar ':'Cuenta ';
- $('#authFields').hidden=active||recovery;$('#logout').hidden=!active||recovery;
+ const signed=!!session,profile=profileOwner===session?.user.id?communityProfile:null,name=profile?.display_name||profileNameFor(session?.user);
+ $('#syncDot').classList.toggle('online',canEdit());$('#syncDot').hidden=!signed||!isAdmin;
+ $('#accountLabel').textContent=signed?name:'Iniciar sesión';$('#accountAvatar').hidden=!signed;
+ if(signed)displayAvatar($('#accountAvatar'),profile?.avatar_key||session.user.user_metadata?.avatar_key,profile?.avatar_data);
+ $('#accountTitle').textContent=recovery?'Restablecer contraseña':signed?'Mi perfil':signupMode?'Crear perfil':'Iniciar sesión';
+ $('#accountStatus').textContent=recovery?'Define una contraseña nueva.':signed&&isAdmin?'Administrador · '+(busy?'guardando':cloudRevision===null?'sin conexión':'catálogo sincronizado'):signed?'Tu perfil y tus favoritas son privados.':signupMode?(COMMUNITY_SIGNUPS_OPEN?'Crea tu perfil y verifica tu correo.':'El registro se habilitará cuando esté configurado el correo de confirmación.'):'Accede para guardar tus chapas favoritas.'; 
+ $('#authFields').hidden=signed||recovery;$('#signupFields').hidden=!signupMode||!communityReady;$('#signupSwitch').hidden=!communityReady;$('#signupSwitch').textContent=signupMode?'Ya tengo cuenta':'Crear perfil';$('#authSubmit').textContent=signupMode?'Crear perfil':'Iniciar sesión';$('#authSubmit').disabled=signupMode&&!COMMUNITY_SIGNUPS_OPEN;$('#resetPassword').hidden=signupMode;
+ $('#logout').hidden=!signed||recovery;$('#profileFields').hidden=!signed||recovery||!communityReady||!profile;
  $('#recoveryFields').hidden=!recovery;$('#authMessage').textContent=msg;
 }
-$('#account').onclick=()=>{accountUI();$('#accountDialog').showModal()};
+$('#account').onclick=()=>{signupMode=false;accountUI();populateProfile();$('#accountDialog').showModal()};
+$('#signupSwitch').onclick=()=>{if(!communityReady)return;signupMode=!signupMode;accountUI();$('#authForm').elements.password.autocomplete=signupMode?'new-password':'current-password'};
+$('#openMyFavorites').onclick=openMyFavorites;
+$('#profileAvatarSelect').onchange=()=>{profileDraftPhoto=null;showProfileDraft()};
+$('#removeProfilePhoto').onclick=()=>{profileDraftPhoto=null;showProfileDraft()};
+$('#profilePhoto').onchange=async e=>{const file=e.target.files[0];e.target.value='';const uid=session?.user.id;try{const photo=await resizeAvatar(file);if(session?.user.id!==uid)return;profileDraftPhoto=photo;showProfileDraft()}catch(err){accountUI(err.message)}};
+fillAvatarOptions();
 async function pullCloud(){
  if(!client)return false;
  try{const {data,error}=await client.from('xinixapas_public_catalog').select('catalog,revision').eq('id',1).single();
@@ -320,20 +330,33 @@ async function initCloud(){
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  client=createClient(config.url,config.key);
  client.auth.onAuthStateChange((event,current)=>{
-  session=current;if(event==='PASSWORD_RECOVERY'||(current&&initialLinkType==='invite'&&!recovery)){recovery=true;initialLinkType=null;if(!$('#accountDialog').open)$('#accountDialog').showModal()}
+  if(session?.user.id!==current?.user.id){isAdmin=false;myLikes=new Set();communityProfile=null;profileOwner=null;profileDraftPhoto=null;communityEpoch++;if(view==='mine')view='gallery'}session=current;if(event==='PASSWORD_RECOVERY'||(current&&initialLinkType==='invite'&&!recovery)){recovery=true;initialLinkType=null;if(!$('#accountDialog').open)$('#accountDialog').showModal()}
   // Never run async Supabase calls from inside the auth-state callback.
-  setTimeout(async()=>{await checkAdmin();accountUI();},0);
+  setTimeout(async()=>{await checkAdmin();await loadCommunity();accountUI();if($('#accountDialog').open)populateProfile()},0);
  });
  const {data,error}=await client.auth.getSession();if(error)throw error;session=data.session;if(session&&(initialLinkType==='invite'||initialLinkType==='recovery')){recovery=true;initialLinkType=null;if(!$('#accountDialog').open)$('#accountDialog').showModal()}
- await pullCloud();await checkAdmin();return true
+ await pullCloud();await checkAdmin();await loadCommunity();return true
  }catch(e){accountUI('Servicio temporalmente no disponible.');return false}
 }
 $('#authForm').onsubmit=async e=>{
- e.preventDefault();if(recovery){try{if(!session||!isAdmin)throw Error('Esta cuenta no está autorizada.');const pass=e.target.elements.newPassword.value;if(pass.length<12)throw Error('Utiliza al menos 12 caracteres.');const {error}=await client.auth.updateUser({password:pass});if(error)throw error;recovery=false;e.target.elements.newPassword.value='';await checkAdmin();accountUI('Contraseña actualizada.')}catch(err){accountUI(err.message)}return}
+ e.preventDefault();const f=e.target;
+ if(recovery){try{if(!session)throw Error('Esta cuenta no está autorizada.');const pass=f.elements.newPassword.value;if(pass.length<12)throw Error('Utiliza al menos 12 caracteres.');const {error}=await client.auth.updateUser({password:pass});if(error)throw error;recovery=false;f.elements.newPassword.value='';await checkAdmin();await loadCommunity();accountUI('Contraseña actualizada.');populateProfile()}catch(err){accountUI(err.message)}return}
+ if(session){await saveProfile();return}
  if(!client&&!(await initCloud())){accountUI('Servicio no disponible.');return}
- try{const email=e.target.elements.email.value.trim(),password=e.target.elements.password.value;if(!email||!password)throw Error('Introduce correo y contraseña.');const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;session=data.session;e.target.elements.password.value='';await pullCloud();await checkAdmin();accountUI();if(isAdmin)notice('Sesión de administrador iniciada')}catch(err){accountUI(err.message)}
+ try{
+ const email=f.elements.email.value.trim(),password=f.elements.password.value;if(!email||!password)throw Error('Introduce correo y contraseña.');
+ if(signupMode){
+  if(!communityReady||!COMMUNITY_SIGNUPS_OPEN)throw Error('El registro aún no está disponible.');
+  const name=f.elements.displayName.value.trim();if(!name||name.length>60)throw Error('Escribe un nombre de hasta 60 caracteres.');if(password.length<12)throw Error('Utiliza al menos 12 caracteres.');
+  const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:'https://xinixapas.github.io/',data:{display_name:name,avatar_key:safeAvatarKey(f.elements.avatarKey.value)}}});if(error)throw error;
+  f.elements.password.value='';signupMode=false;
+  if(data.session){await client.auth.signOut();accountUI('El registro requiere verificación de correo. Contacta con el administrador.');return}
+  accountUI('Comprueba tu correo para confirmar el registro. Si ya tienes cuenta, puedes iniciar sesión o restablecer la contraseña.');return
+ }
+ const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw error;session=data.session;f.elements.password.value='';await pullCloud();await checkAdmin();await loadCommunity();accountUI();populateProfile();notice('Sesión iniciada');
+ }catch(err){accountUI(err.message)}
 };
 $('#resetPassword').onclick=async()=>{if(!client&&!(await initCloud()))return;const email=$('#authForm').elements.email.value.trim();if(!email){accountUI('Introduce tu correo para restablecer la contraseña.');return}try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:'https://xinixapas.github.io/'});if(error)throw error;accountUI('Si la cuenta existe, recibirás un correo para restablecer la contraseña.')}catch(e){accountUI('No se pudo solicitar la recuperación. Inténtalo más tarde.')}};
-$('#logout').onclick=async()=>{if(client)await client.auth.signOut();session=null;isAdmin=false;moving=false;selectedMove=null;recovery=false;await pullCloud();render();accountUI();notice('Sesión cerrada')};
+$('#logout').onclick=async()=>{if(client)await client.auth.signOut();session=null;isAdmin=false;communityEpoch++;myLikes=new Set();communityProfile=null;profileOwner=null;profileDraftPhoto=null;if(view==='mine'){$('[data-view=gallery]').click()}moving=false;selectedMove=null;recovery=false;await pullCloud();await loadCommunity();render();accountUI();notice('Sesión cerrada')};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&moving){selectedMove=null;renderTrays()}});
 render();initCloud();
