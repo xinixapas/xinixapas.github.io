@@ -150,21 +150,28 @@ $('#moveMode').onclick=()=>{if(!canEdit())return;moving=!moving;selectedMove=nul
 $('#search').addEventListener('input',render);$('#statusFilter').onchange=render;
 $('#zoomOut').onclick=()=>{zoom=Math.max(.6,zoom-.14);layout()};$('#zoomIn').onclick=()=>{zoom=Math.min(1.7,zoom+.14);layout()};
 window.addEventListener('resize',()=>{clearTimeout(window._resize);window._resize=setTimeout(layout,100)});
-function openCap(id){if(!id&&!canEdit())return;const c=list.find(c=>c.id===id)||{id:'',color:'',tray:'',verified:false};active=c.id;imageDraft=c.image||'';rotationDraft=rotationFor(c);$('#detailId').textContent=c.id||'Nueva pieza';$('#detailTitle').textContent=c.id?title(c):'Añadir chapa';$('#detailImage').src=safeImage(c.image)||'assets/placeholder.svg';$('#detailImage').style.rotate=rotationDraft+'deg';showReferenceCredit(c);$('#source').textContent=c.source?'Origen: '+c.source+' · '+(c.verified?'Ficha revisada':'identificación provisional'):'Nueva pieza de la colección';$('#deleteCap').hidden=!c.id||!canEdit();const f=$('#editForm');f.classList.toggle('read-only',!canEdit());for(const k of ['brand','country','color','year','kind','tray','row','col','notes'])f.elements[k].value=c[k]||'';f.elements.verified.checked=!!c.verified;for(const field of f.querySelectorAll('.fields input,.fields select,.fields textarea'))field.disabled=!canEdit();$('#imageFile').value='';$('#detail').showModal()}
+function openCap(id){if(!id&&!canEdit())return;cropEditor.clear();$('#cropReopen').hidden=true;const c=list.find(c=>c.id===id)||{id:'',color:'',tray:'',verified:false};active=c.id;imageDraft=c.image||'';rotationDraft=rotationFor(c);$('#detailId').textContent=c.id||'Nueva pieza';$('#detailTitle').textContent=c.id?title(c):'Añadir chapa';$('#detailImage').src=safeImage(c.image)||'assets/placeholder.svg';$('#detailImage').style.rotate=rotationDraft+'deg';showReferenceCredit(c);$('#source').textContent=c.source?'Origen: '+c.source+' · '+(c.verified?'Ficha revisada':'identificación provisional'):'Nueva pieza de la colección';$('#deleteCap').hidden=!c.id||!canEdit();const f=$('#editForm');f.classList.toggle('read-only',!canEdit());for(const k of ['brand','country','color','year','kind','tray','row','col','notes'])f.elements[k].value=c[k]||'';f.elements.verified.checked=!!c.verified;for(const field of f.querySelectorAll('.fields input,.fields select,.fields textarea'))field.disabled=!canEdit();$('#imageFile').value='';$('#detail').showModal()}
 $('#add').onclick=()=>openCap(null);
 $$('dialog .close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $$('[data-rotate]').forEach(b=>b.onclick=()=>{if(!canEdit())return;rotationDraft=((rotationDraft+Number(b.dataset.rotate))%360+360)%360;$('#detailImage').style.rotate=rotationDraft+'deg'});
-$('#imageFile').onchange=async e=>{if(!canEdit())return;const file=e.target.files[0];if(!file)return;try{const bitmap=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=600;canvas.height=600;const ctx=canvas.getContext('2d'),size=Math.min(bitmap.width,bitmap.height);ctx.beginPath();ctx.arc(300,300,294,0,Math.PI*2);ctx.clip();ctx.drawImage(bitmap,(bitmap.width-size)/2,(bitmap.height-size)/2,size,size,0,0,600,600);imageDraft=canvas.toDataURL('image/webp',.94);$('#detailImage').src=imageDraft;rotationDraft=0;$('#detailImage').style.rotate='0deg';$('#referenceCredit').hidden=true;bitmap.close()}catch{notice('No se pudo leer la imagen')}};
+const cropEditor=new CapCropEditor($('#cropDialog'),data=>{
+ imageDraft=data;rotationDraft=0;$('#detailImage').src=data;$('#detailImage').style.rotate='0deg';$('#referenceCredit').hidden=true;$('#cropReopen').hidden=false;
+},()=>canEdit()&&$('#detail').open);
+$('#imageFile').onchange=async e=>{if(!canEdit())return;const file=e.target.files[0];e.target.value='';if(!file)return;try{$('#cropError').textContent='';await cropEditor.start(file)}catch{notice('No se pudo leer la imagen. Prueba una foto JPG, PNG o WebP.')}};
+$('#cropReopen').onclick=()=>{if(canEdit()){$('#cropError').textContent='';cropEditor.reopen()}};
+$('#detail').addEventListener('close',()=>{cropEditor.clear();$('#cropReopen').hidden=true});
+
 async function persist(){
  if(!canEdit())return;
  const snapshot=clone(list),rev=cloudRevision;
  busy=true;render();accountUI('Guardando cambios…');
  try{
   // Upload newly supplied photos to immutable public Storage objects before updating the catalog.
-  for(const c of snapshot){if(/^data:image\/webp;base64,/.test(c.image)){
+  for(const c of snapshot){if(/^data:image\/(webp|png|jpeg);base64,/.test(c.image)){
    const raw=atob(c.image.split(',')[1]),bytes=Uint8Array.from(raw,x=>x.charCodeAt(0));
-   const path=c.id+'-'+crypto.randomUUID()+'.webp';
-   const uploaded=await client.storage.from('xinixapas-photos').upload(path,new Blob([bytes],{type:'image/webp'}),{contentType:'image/webp',upsert:false});
+   const format=c.image.match(/^data:image\/(webp|png|jpeg);/)[1],mime='image/'+format;
+   const path=c.id+'-'+crypto.randomUUID()+'.'+format;
+   const uploaded=await client.storage.from('xinixapas-photos').upload(path,new Blob([bytes],{type:mime}),{contentType:mime,upsert:false});
    if(uploaded.error)throw uploaded.error;
    c.image=client.storage.from('xinixapas-photos').getPublicUrl(path).data.publicUrl;
   }}
