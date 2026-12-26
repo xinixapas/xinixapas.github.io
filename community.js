@@ -1,7 +1,7 @@
 'use strict';
 // Separate visitor preferences from the owner's curated "favorite" collection field.
-// Registration is enabled only after a real external confirmation email has been verified.
-const COMMUNITY_SIGNUPS_OPEN=false;
+// Registration requires email confirmation enforced by Supabase.
+const COMMUNITY_SIGNUPS_OPEN=true;
 const AVATARS={forest:'🌿 Bosque',amber:'🍺 Ámbar',ocean:'🌊 Océano',rose:'🌸 Rosa',violet:'🌙 Luna',slate:'⛰️ Montaña',sun:'☀️ Sol',mint:'🍃 Menta'};
 const AVATAR_COLORS={forest:'#d5e5d4',amber:'#f3dfb6',ocean:'#d4e5ef',rose:'#efdae0',violet:'#ded8f1',slate:'#d9dce1',sun:'#f4e8bd',mint:'#d5ebe1'};
 let communityReady=false,likeCounts=new Map(),myLikes=new Set(),communityProfile=null,profileDraftPhoto=null,signupMode=false,profileOwner=null,communityEpoch=0;
@@ -48,6 +48,10 @@ async function loadCommunity(){
    const [likes,profile]=await Promise.all([client.from('xinixapas_likes').select('cap_id').eq('user_id',uid),client.from('xinixapas_profiles').select('display_name,avatar_key,avatar_data').eq('user_id',uid).maybeSingle()]);
    if(epoch!==communityEpoch||session?.user.id!==uid)return;if(likes.error||profile.error)throw likes.error||profile.error;
    myLikes=new Set((likes.data||[]).map(r=>r.cap_id));communityProfile=profile.data||{display_name:profileNameFor(session.user),avatar_key:safeAvatarKey(session.user.user_metadata?.avatar_key),avatar_data:null};profileOwner=uid;
+   if(!profile.data){
+    const {error:insertError}=await client.from('xinixapas_profiles').insert({user_id:uid,...communityProfile});
+    if(epoch!==communityEpoch||session?.user.id!==uid)return;if(insertError&&insertError.code!=='23505')throw insertError;
+   }
   }
  }catch(e){if(epoch===communityEpoch){communityReady=false;myLikes=new Set();communityProfile=null;profileOwner=null}}
  if(epoch===communityEpoch){render();accountUI();refreshSocial()}
