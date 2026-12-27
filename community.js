@@ -6,6 +6,50 @@ const AVATARS={forest:'🌿 Bosque',amber:'🍺 Ámbar',ocean:'🌊 Océano',ros
 const AVATAR_COLORS={forest:'#d5e5d4',amber:'#f3dfb6',ocean:'#d4e5ef',rose:'#efdae0',violet:'#ded8f1',slate:'#d9dce1',sun:'#f4e8bd',mint:'#d5ebe1'};
 let communityReady=false,likeCounts=new Map(),myLikes=new Set(),communityProfile=null,profileDraftPhoto=null,signupMode=false,profileOwner=null,communityEpoch=0;
 const pendingLikes=new Set();
+let guestClient=null,guestStarting=null,guestMerge=null;
+async function guestIdentity(create=false){
+ if(!guestClient)return null;
+ const get=async()=>{
+  const {data,error}=await guestClient.auth.getSession();if(error)throw error;
+  if(data.session?.user?.is_anonymous)return data.session.user.id;
+  if(!create)return null;
+  const result=await guestClient.auth.signInAnonymously();if(result.error)throw result.error;
+  if(!result.data.session?.user?.is_anonymous)throw Error('Sesión de invitado no disponible.');
+  return result.data.session.user.id;
+ };
+ if(!create)return get();
+ if(!guestStarting){
+  const task=()=>get();
+  guestStarting=(typeof navigator!=='undefined'&&navigator.locks?navigator.locks.request('xinixapas-guest-init',task):task()).finally(()=>{guestStarting=null});
+ }
+ return guestStarting;
+}
+async function guestLikes(uid){
+ if(!uid)return [];
+ const {data,error}=await guestClient.from('xinixapas_likes').select('cap_id').eq('user_id',uid);
+ if(error)throw error;return (data||[]).map(r=>r.cap_id);
+}
+// Move this browser's guest votes into the signed-in account; the unique key prevents duplicates.
+async function adoptGuestLikes(uid,existing){
+ if(!guestClient||recovery)return false;
+ if(guestMerge){await guestMerge;return false}
+ let moved=false;
+ guestMerge=(async()=>{
+  const guest=await guestIdentity(false);if(!guest)return;
+  for(const capId of await guestLikes(guest)){
+   if(session?.user.id!==uid)return;
+   if(!existing.has(capId)){
+    const {error}=await client.from('xinixapas_likes').insert({user_id:uid,cap_id:capId});
+    if(error&&error.code!=='23505')continue;
+    existing.add(capId);
+   }
+   if(session?.user.id!==uid)return;
+   const {error}=await guestClient.from('xinixapas_likes').delete().eq('user_id',guest).eq('cap_id',capId);
+   if(!error)moved=true;
+  }
+ })().finally(()=>{guestMerge=null});
+ await guestMerge;return moved;
+}
 const totalLikes=id=>likeCounts.get(id)||0;
 const safeAvatarKey=k=>Object.hasOwn(AVATARS,k)?k:'forest';
 const safeAvatarData=s=>typeof s==='string'&&s.length<=120000&&/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(s)?s:null;
@@ -43,11 +87,17 @@ async function loadCommunity(){
   const {data,error}=await client.from('xinixapas_like_counts').select('cap_id,total');
   if(epoch!==communityEpoch)return;if(error)throw error;
   communityReady=true;likeCounts=new Map((data||[]).map(r=>[r.cap_id,Number(r.total)||0]));
-  if(!uid){myLikes=new Set();communityProfile=null;profileOwner=null}
+  if(!uid){
+   let own=[];try{own=await guestLikes(await guestIdentity(false))}catch(e){notice('No se pudieron recuperar tus favoritas de invitado.')}
+   if(epoch!==communityEpoch||session)return;myLikes=new Set(own);communityProfile=null;profileOwner=null;
+  }
   else{
    const [likes,profile]=await Promise.all([client.from('xinixapas_likes').select('cap_id').eq('user_id',uid),client.from('xinixapas_profiles').select('display_name,avatar_key,avatar_data').eq('user_id',uid).maybeSingle()]);
    if(epoch!==communityEpoch||session?.user.id!==uid)return;if(likes.error||profile.error)throw likes.error||profile.error;
    myLikes=new Set((likes.data||[]).map(r=>r.cap_id));communityProfile=profile.data||{display_name:profileNameFor(session.user),avatar_key:safeAvatarKey(session.user.user_metadata?.avatar_key),avatar_data:null};profileOwner=uid;
+   try{await adoptGuestLikes(uid,myLikes)}catch(e){notice('Las favoritas de este navegador no se pudieron sincronizar.')}
+   if(epoch!==communityEpoch||session?.user.id!==uid)return;
+   if(guestClient){const [counts,own]=await Promise.all([client.from('xinixapas_like_counts').select('cap_id,total'),client.from('xinixapas_likes').select('cap_id').eq('user_id',uid)]);if(epoch!==communityEpoch||session?.user.id!==uid)return;if(!counts.error)likeCounts=new Map((counts.data||[]).map(r=>[r.cap_id,Number(r.total)||0]));if(!own.error)myLikes=new Set((own.data||[]).map(r=>r.cap_id));}
    if(!profile.data){
     const {error:insertError}=await client.from('xinixapas_profiles').insert({user_id:uid,...communityProfile});
     if(epoch!==communityEpoch||session?.user.id!==uid)return;if(insertError&&insertError.code!=='23505')throw insertError;
@@ -57,21 +107,24 @@ async function loadCommunity(){
  if(epoch===communityEpoch){render();accountUI();refreshSocial()}
 }
 async function toggleLike(id){
- if(!communityReady)return;
- if(!session){signupMode=false;accountUI('Inicia sesión o crea un perfil para guardar tus favoritas.');if(!$('#accountDialog').open)$('#accountDialog').showModal();return}
- if(recovery||pendingLikes.has(id)||!list.some(c=>c.id===id))return;
- const uid=session.user.id,liked=myLikes.has(id);pendingLikes.add(id);refreshSocial(id);
+ if(!communityReady||recovery||pendingLikes.has(id)||!list.some(c=>c.id===id))return;
+ const member=session?.user.id||null,liked=myLikes.has(id);pendingLikes.add(id);refreshSocial(id);
  try{
-  const query=liked?client.from('xinixapas_likes').delete().eq('user_id',uid).eq('cap_id',id):client.from('xinixapas_likes').insert({user_id:uid,cap_id:id});
+  const actor=member?client:guestClient;
+  const uid=member||await guestIdentity(true);
+  if(!actor||!uid)throw Error('No se pudo iniciar el voto anónimo.');
+  if((session?.user.id||null)!==member)return;
+  const query=liked?actor.from('xinixapas_likes').delete().eq('user_id',uid).eq('cap_id',id):actor.from('xinixapas_likes').insert({user_id:uid,cap_id:id});
   const {error}=await query;if(error&&!(error.code==='23505'&&!liked))throw error;
-  if(session?.user.id!==uid)return;
+  if((session?.user.id||null)!==member)return;
   if(liked)myLikes.delete(id);else myLikes.add(id);
   const {data,error:countError}=await client.from('xinixapas_like_counts').select('total').eq('cap_id',id).maybeSingle();
-  if(session?.user.id!==uid)return;
+  if((session?.user.id||null)!==member)return;
   if(!countError)likeCounts.set(id,Number(data?.total)||0);
   else notice('Preferencia guardada; el contador se actualizará al recargar.');
+  $('#mineNav').hidden=!communityReady||(!session&&!myLikes.size);
   if(view==='mine'||($('#sortFilter').value==='popularity'&&view==='gallery'))render();
- }catch(e){notice('No se pudo guardar la preferencia. Inténtalo de nuevo.')}
+ }catch(e){notice('No se pudo guardar tu favorita. Inténtalo de nuevo.')}
  finally{pendingLikes.delete(id);refreshSocial(id)}
 }
 function openMyFavorites(){if(!session||!communityReady)return;$('#accountDialog').close();$('[data-view=mine]').click()}

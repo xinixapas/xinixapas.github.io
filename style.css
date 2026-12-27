@@ -155,3 +155,5 @@
 #authForm select{border:1px solid var(--line);border-radius:5px;background:var(--white);padding:9px;color:var(--ink)}
 .subbar #sortFilter{max-width:150px;margin-left:0}
 @media(hover:none){.social-cap:focus-within .social-controls{opacity:1}.detail-community .social-heart{min-width:34px;min-height:34px}}
+
+#authMessage.is-success{color:#246b40;background:#e6f2e7;border:1px solid #b6d8bc;border-radius:8px;padding:12px 14px;font-weight:600;line-height:1.55}
